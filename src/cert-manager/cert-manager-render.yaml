@@ -1,0 +1,17 @@
+# Companion defaults for cert-manager-render.py. Placeholders must be replaced
+# by the operator (via --hostname/--email or a private copy passed with
+# --config); the preflight rejects them. No secrets belong in this file.
+# Compatibility decision: see docs/content/delivery/cert-manager.md.
+k3s_bootstrap_config: ../k3s/k3s-bootstrap.yaml
+k3s_version: v1.37.2+k3s1
+cert_manager_chart_version: v1.19.2
+hostname: "<APPROVED_HOSTNAME>"
+acme_email: "<ACME_CONTACT_EMAIL>"
+namespace: remark42
+certificate_name: remark42
+tls_secret_name: remark42-tls
+ingress_class: traefik
+staging_server: https://acme-staging-v02.api.letsencrypt.org/directory
+production_server: https://acme-v02.api.letsencrypt.org/directory
+staging_issuer_name: letsencrypt-staging
+production_issuer_name: letsencrypt-production

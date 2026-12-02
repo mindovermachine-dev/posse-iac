@@ -33,3 +33,10 @@ srvtmp
 starttls
 traefik
 yandex
+certmanager
+openssl
+letsencrypt
+jetstack
+ClusterIssuer
+ClusterIssuers
+reissuance
