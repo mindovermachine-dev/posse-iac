@@ -108,8 +108,9 @@ Kubernetes Secret out of band; never place secret values in Helm values or
 command arguments. The chart values should contain only the Secret name and
 key references.
 
-Review the example values and storage requirements in the
-[chart README](../../../src/helm/remark42/README.md). In particular:
+Use the [Remark42 deployment operator guide](../../../src/helm/remark42/deploy/README.md)
+and copy its placeholder values example to a protected file outside the
+repository. In particular:
 
 - Set the service URL, site ID, ingress hostname, TLS Secret, and a persistent
   claim size.
@@ -119,13 +120,15 @@ Review the example values and storage requirements in the
 - Confirm the chart's image repository and digest match the release approved
   for deployment.
 
-From the repository root, render and inspect the chart using a protected values
-file (it contains references, not secret values):
+Use the operator helper for offline rendering, preflight, deployment, status,
+and rollback. It validates the hostname and TLS Secret against the certificate
+contract and requires an explicit protected kubeconfig, context, namespace,
+expected cluster identity, and matching operator approval for every live
+action. Do not use an implicit/default kubectl context or run an unguarded Helm
+install/upgrade.
 
 ```sh
-helm lint src/helm/remark42 --values /secure/path/remark42-values.yaml
-helm template remark42 src/helm/remark42 \
-  --namespace remark42 \
+python3 src/helm/remark42/deploy/remark42-deploy.py render \
   --values /secure/path/remark42-values.yaml
 ```
 
@@ -135,14 +138,20 @@ operator-controlled private access path; do not expose the Kubernetes API
 publicly for convenience. This repository does not yet provision that access
 path. Before deployment, establish it (for example, an SSH tunnel to the
 private K3s API), protect the kubeconfig, and confirm `kubectl cluster-info`
-works through it.
+works through it with the explicit kubeconfig and context:
+
+```sh
+kubectl --kubeconfig /secure/path/kubeconfig --context APPROVED_CONTEXT cluster-info
+```
 
 Create the namespace and application Secret before Helm, using protected files
 for all secret values. For example:
 
 ```sh
-kubectl create namespace remark42
-kubectl -n remark42 create secret generic remark42-auth \
+kubectl --kubeconfig /secure/path/kubeconfig --context APPROVED_CONTEXT \
+  create namespace remark42
+kubectl --kubeconfig /secure/path/kubeconfig --context APPROVED_CONTEXT \
+  -n remark42 create secret generic remark42-auth \
   --from-file=SECRET=/secure/path/remark42-secret \
   --from-file=AUTH_GITHUB_CID=/secure/path/github-client-id \
   --from-file=AUTH_GITHUB_CSEC=/secure/path/github-client-secret
@@ -153,18 +162,28 @@ secret contents in shell arguments, Helm values, or Git; create the TLS Secret
 through the verified certificate controller rather than copying the local test
 certificate.
 
-After both Secrets exist, install the chart:
+After the staging Certificate/Secret and authentication Secret are ready,
+private access is established, and the selected cluster identity is approved,
+run read-only preflight and explicitly install or upgrade:
 
 ```sh
-helm upgrade --install remark42 src/helm/remark42 \
-  --namespace remark42 \
-  --values /secure/path/remark42-values.yaml
+python3 src/helm/remark42/deploy/remark42-deploy.py preflight \
+  --kubeconfig /secure/path/kubeconfig --context APPROVED_CONTEXT \
+  --expected-server https://APPROVED_API_SERVER:6443 \
+  --approve-cluster https://APPROVED_API_SERVER:6443 \
+  --namespace remark42 --values /secure/path/remark42-values.yaml
+python3 src/helm/remark42/deploy/remark42-deploy.py upgrade \
+  --kubeconfig /secure/path/kubeconfig --context APPROVED_CONTEXT \
+  --expected-server https://APPROVED_API_SERVER:6443 \
+  --approve-cluster https://APPROVED_API_SERVER:6443 \
+  --namespace remark42 --values /secure/path/remark42-values.yaml
 ```
 
 ### 6. Validate and operate
 
-Check `kubectl -n remark42 rollout status deployment/remark42`, the Ingress,
-TLS Secret, PVC, pod events, and logs. From an external client, verify the
+Use the guarded helper's `status` command to check Helm, the Deployment, pods,
+Ingress, and PVC. Check pod events and logs separately after confirming the
+explicit context. From an external client, verify the
 certificate chain and the widget asset at
 `https://<approved-hostname>/web/embed.js`. Then test the embedded widget,
 authentication, comment creation, moderation, and the OAuth callback.

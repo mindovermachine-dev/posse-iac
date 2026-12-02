@@ -1,0 +1,43 @@
+# Copy outside the repository and replace every placeholder before use.
+# This file contains references only; never put credential values here.
+image:
+  repository: ghcr.io/umputun/remark42
+  digest: sha256:00a803ffdde34e8f239eef3e46adbeac44b9ef1a2f366e8b86b413d6908f3ac3
+
+settings:
+  url: https://<APPROVED_HOSTNAME>
+  site: <APPROVED_SITE_ID>
+  auth:
+    anonymous: false
+
+secret:
+  name: remark42-auth
+  key: SECRET
+  env: []
+  # Example optional key references:
+  # env:
+  #   - name: OAUTH_CLIENT_ID
+  #     key: OAUTH_CLIENT_ID
+  #   - name: OAUTH_CLIENT_SECRET
+  #     key: OAUTH_CLIENT_SECRET
+
+storage:
+  requestedSize: <APPROVED_STORAGE_SIZE>
+  className: <APPROVED_STORAGE_CLASS>
+  keepPvc: true
+
+strategy:
+  type: Recreate
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: <APPROVED_HOSTNAME>
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts:
+        - <APPROVED_HOSTNAME>
+      secretName: remark42-tls
