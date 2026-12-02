@@ -69,12 +69,13 @@ HTTP/HTTPS. It does not open the Kubernetes API port. Keep the API private.
 
 ### 3. Bootstrap and verify K3s
 
-K3s installation and host hardening are not automated by this repository yet.
-On the approved server, install a currently supported, explicitly pinned K3s
-release using the [official K3s installation guide](https://docs.k3s.io/installation).
-Do not copy the old K3s `v1.31.5` used by the local integration test as a live
-version recommendation. Keep the API operator-only, verify the node is Ready,
-and record the K3s version and configuration.
+The operator-run [K3s bootstrap guide](../../../src/k3s/README.md) describes
+the pinned configuration, SSH procedure, firewall prerequisite, and safety
+checks. The script's unit tests pass, but its installation path has not yet been
+rehearsed on a disposable Ubuntu VM. Complete that rehearsal and obtain operator
+approval before running it on the server. Host hardening is not automated.
+Keep the API operator-only, verify the node is Ready, and record the K3s
+version and configuration.
 
 K3s normally installs Traefik and its local-path storage provisioner. Verify
 both are healthy and that the storage class and node-local failure behavior
@@ -182,8 +183,8 @@ and incident-response responsibilities.
 
 ## Remaining Automation and Production Gates
 
-- Add reviewed K3s bootstrap and host-hardening automation; this is currently a
-  manual operator step.
+- Rehearse the operator-run K3s bootstrap on an isolated Ubuntu VM; host
+  hardening remains a manual operator step.
 - Select protected durable OpenTofu state and a secret-delivery mechanism.
 - Confirm Primary IP ownership, DNS impact, server sizing, costs, and operator
   access before apply.

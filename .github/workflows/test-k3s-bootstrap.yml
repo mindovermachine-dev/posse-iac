@@ -1,0 +1,108 @@
+name: Test K3s bootstrap
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/test-k3s-bootstrap.yml
+permissions:
+  contents: read
+
+jobs:
+  test-k3s-bootstrap:
+    name: Bootstrap disposable Ubuntu runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      K3S_API_PORT: "6443"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Validate prerequisites and bootstrap settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in python3 yq jq curl systemctl iptables ip6tables; do
+            command -v "$tool"
+          done
+          sudo -n true
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s src/k3s/tests -v
+          python3 src/k3s/k3s-bootstrap.py
+          binary_path="$(yq -r '.binary_path' src/k3s/k3s-bootstrap.yaml)"
+          if [[ "$binary_path" != /* ]]; then
+            binary_path="$(realpath -m "src/k3s/$binary_path")"
+          fi
+          service_name="$(yq -r '.service_name' src/k3s/k3s-bootstrap.yaml)"
+          printf 'K3S_BINARY=%s\nK3S_SERVICE=%s\n' "$binary_path" "$service_name" >> "$GITHUB_ENV"
+
+      - name: Restrict the Kubernetes API
+        shell: bash
+        run: |
+          set -euo pipefail
+          for firewall in iptables ip6tables; do
+            sudo "$firewall" -N K3S_TEST_API
+            sudo "$firewall" -A K3S_TEST_API -i lo -j RETURN
+            sudo "$firewall" -A K3S_TEST_API -i cni0 -j RETURN
+            sudo "$firewall" -A K3S_TEST_API -j DROP
+            sudo "$firewall" -I INPUT 1 -p tcp --dport "$K3S_API_PORT" -j K3S_TEST_API
+            sudo "$firewall" -C INPUT -p tcp --dport "$K3S_API_PORT" -j K3S_TEST_API
+          done
+
+      - name: Install K3s on the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo python3 src/k3s/k3s-bootstrap.py --apply --confirm-private-api
+
+      - name: Verify K3s and bundled components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo systemctl is-active --quiet "$K3S_SERVICE"
+          for attempt in {1..150}; do
+            nodes="$(sudo "$K3S_BINARY" kubectl get nodes -o name)"
+            if [[ -n "$nodes" ]]; then break; fi
+            if [[ "$attempt" -eq 150 ]]; then echo 'No K3s node registered' >&2; exit 1; fi
+            sleep 2
+          done
+          sudo "$K3S_BINARY" kubectl wait --for=condition=Ready node --all --timeout=300s
+          sudo "$K3S_BINARY" kubectl -n kube-system wait --for=create deployment/traefik --timeout=300s
+          sudo "$K3S_BINARY" kubectl -n kube-system rollout status deployment/traefik --timeout=300s
+          sudo "$K3S_BINARY" kubectl -n kube-system wait --for=create deployment/local-path-provisioner --timeout=300s
+          sudo "$K3S_BINARY" kubectl -n kube-system rollout status deployment/local-path-provisioner --timeout=300s
+          sudo "$K3S_BINARY" kubectl get ingressclass traefik
+          sudo "$K3S_BINARY" kubectl get storageclass local-path
+
+      - name: Verify repeat run is a no-op
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo python3 src/k3s/k3s-bootstrap.py --apply --confirm-private-api
+
+      - name: Show cluster status
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${K3S_SERVICE:-}" ]]; then
+            sudo systemctl show "$K3S_SERVICE" --property=LoadState,ActiveState,SubState || true
+          fi
+          if [[ -n "${K3S_BINARY:-}" && -x "$K3S_BINARY" ]]; then
+            sudo "$K3S_BINARY" kubectl get nodes -o wide || true
+            sudo "$K3S_BINARY" kubectl -n kube-system get deployments,pods,services || true
+            sudo "$K3S_BINARY" kubectl get ingressclass,storageclass || true
+          fi
+          {
+            echo '## K3s bootstrap test'
+            echo 'This is a disposable GitHub runner, not the Hetzner environment.'
+            echo '```'
+            if [[ -n "${K3S_SERVICE:-}" ]]; then
+              sudo systemctl show "$K3S_SERVICE" --property=LoadState,ActiveState,SubState || true
+            fi
+            if [[ -n "${K3S_BINARY:-}" && -x "$K3S_BINARY" ]]; then
+              sudo "$K3S_BINARY" kubectl get nodes -o wide || true
+              sudo "$K3S_BINARY" kubectl -n kube-system get deployments || true
+              sudo "$K3S_BINARY" kubectl get ingressclass,storageclass || true
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
