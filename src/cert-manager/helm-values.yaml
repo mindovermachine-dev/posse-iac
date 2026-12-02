@@ -1,0 +1,4 @@
+# Values for the pinned jetstack/cert-manager chart. Contains no credentials.
+crds:
+  enabled: true
+  keep: true
