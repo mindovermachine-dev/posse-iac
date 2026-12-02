@@ -27,6 +27,8 @@
     "output/**",
     "config/*.yaml",
     "**/background/**",
+    "**/__pycache__/**",
+    "**/*.enc.yaml",
   ],
   "files": [
     "**/*.md",

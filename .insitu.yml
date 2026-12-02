@@ -190,6 +190,53 @@ inventory:
       curl -fsSL https://fluxcd.io/install.sh | sudo bash
       flux --version
 
+  - id: install-age
+    name: Install age
+    command: |
+      set -eu
+      if command -v age >/dev/null 2>&1 && age --version | grep -Eq '^age [0-9]+\.[0-9]+\.[0-9]+'; then
+        printf 'age already installed\n'
+        exit 0
+      fi
+      case "$(uname -m)" in
+        x86_64) arch=amd64 ;;
+        aarch64) arch=arm64 ;;
+        *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
+      esac
+      work_dir=$(mktemp -d)
+      trap 'rm -rf "$work_dir"' EXIT
+      cd "$work_dir"
+      age_version=$(curl -fsSL https://api.github.com/repos/FiloSottile/age/releases/latest | jq -r '.tag_name' | sed 's/^v//')
+      age_archive="age-v${age_version}-linux-${arch}.tar.gz"
+      curl -fsSLo "$age_archive" "https://github.com/FiloSottile/age/releases/download/v${age_version}/$age_archive"
+      tar -xzf "$age_archive"
+      sudo install -m 755 "age/age" /usr/local/bin/age
+      sudo install -m 755 "age/age-keygen" /usr/local/bin/age-keygen
+      age --version
+
+  - id: install-sops
+    name: Install sops
+    command: |
+      set -eu
+      if command -v sops >/dev/null 2>&1 && sops --version | grep -Eq '^sops [0-9]+\.[0-9]+\.[0-9]+'; then
+        printf 'sops already installed\n'
+        exit 0
+      fi
+      case "$(uname -m)" in
+        x86_64) arch=amd64 ;;
+        aarch64) arch=arm64 ;;
+        *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
+      esac
+      work_dir=$(mktemp -d)
+      trap 'rm -rf "$work_dir"' EXIT
+      cd "$work_dir"
+      sops_version=$(curl -fsSL https://api.github.com/repos/mozilla/sops/releases/latest | jq -r '.tag_name' | sed 's/^v//')
+      sops_binary="sops-v${sops_version}.linux.${arch}"
+      curl -fsSLo "$sops_binary" "https://github.com/mozilla/sops/releases/download/v${sops_version}/$sops_binary"
+      curl -fsSL "https://github.com/mozilla/sops/releases/download/v${sops_version}/sops-v${sops_version}.checksums.txt" | grep "$sops_binary" | sha256sum -c -
+      sudo install -m 755 "$sops_binary" /usr/local/bin/sops
+      sops --version
+
   - id: verify-npm-tools
     name: Verify linting tools are available
     command: |
@@ -222,6 +269,8 @@ waves:
       - repo-gitconfig
       - install-apt-tools
       - install-k3d
+      - install-age
+      - install-sops
 
   - id: "prep-runner"
     name: "Run to prepare GitHub runner"

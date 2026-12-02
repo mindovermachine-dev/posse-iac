@@ -1,6 +1,15 @@
 # Node
 **/node_modules/
 
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+**/*.pyd
+*.pycache
+*.pyo
+*.pyd
+
 # logs
 **/logs/
 

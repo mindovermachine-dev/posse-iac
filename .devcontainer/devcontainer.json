@@ -51,6 +51,7 @@
   ],
   "remoteEnv": {
     "GH_TOKEN": "${localEnv:GH_TOKEN}",
-    "HCLOUD_TOKEN": "${localEnv:HCLOUD_TOKEN}"
+    "HCLOUD_TOKEN": "${localEnv:HCLOUD_TOKEN}",
+    "SOPS_AGE_KEY": "${localEnv:SOPS_AGE_KEY}"
   }
 }

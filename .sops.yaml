@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: \.enc\.yaml$
+    age: age1v77r95g22znqla8m7sn25cz0tqw5r7eml6564smcxg64ej3zjf2svqk9d6
