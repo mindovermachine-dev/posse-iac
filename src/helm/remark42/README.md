@@ -93,3 +93,6 @@ documented in [`tests/README.md`](tests/README.md).
 For the operator-led Hetzner PoC sequence and the infrastructure steps this
 chart does not automate, see the
 [deployment runbook](../../../docs/content/delivery/implementation/).
+For the guarded preflight, render, status, upgrade, rollback commands, and
+protected values example, see the
+[Remark42 deployment operator guide](deploy/README.md).

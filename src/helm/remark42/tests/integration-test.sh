@@ -175,6 +175,31 @@ helm upgrade --install remark42 "$chart_dir" \
   --namespace "$namespace" --values "$work_dir/values.yaml"
 kubectl -n "$namespace" rollout status deployment/remark42 --timeout=300s
 kubectl -n "$namespace" wait --for=jsonpath='{.status.phase}'=Bound pvc/remark42 --timeout=180s
+kubectl -n "$namespace" get ingress remark42 -o json >"$work_dir/ingress.json"
+python3 - "$chart_dir" "$host" "$work_dir/ingress.json" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+chart_dir, hostname, ingress_path = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+contract_path = chart_dir.parents[1] / "cert-manager/cert-manager-render.yaml"
+for command in (["yq", "-o=json", ".", str(contract_path)], ["yq", ".", str(contract_path)]):
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode == 0:
+        contract = json.loads(result.stdout)
+        break
+else:
+    raise SystemExit("Could not convert the certificate contract YAML to JSON")
+ingress = json.loads(ingress_path.read_text())
+tls = ingress["spec"]["tls"]
+hosts = [rule["host"] for rule in ingress["spec"]["rules"]]
+if hosts != [hostname] or tls != [{"hosts": [hostname], "secretName": contract["tls_secret_name"]}]:
+    raise SystemExit("Ingress hostname/TLS Secret differs from the disposable certificate contract")
+if ingress["spec"].get("ingressClassName") != contract["ingress_class"]:
+    raise SystemExit("Ingress class differs from the certificate contract")
+print("PASS: disposable ingress hostname and TLS Secret match the certificate contract")
+PY
 
 curl_local() {
   curl --silent --show-error --fail \
