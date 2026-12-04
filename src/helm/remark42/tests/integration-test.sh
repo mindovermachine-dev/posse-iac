@@ -184,9 +184,13 @@ from pathlib import Path
 
 chart_dir, hostname, ingress_path = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 contract_path = chart_dir.parents[1] / "cert-manager/cert-manager-render.yaml"
-contract = json.loads(subprocess.run(
-    ["yq", "-o=json", ".", str(contract_path)], check=True, capture_output=True, text=True
-).stdout)
+for command in (["yq", "-o=json", ".", str(contract_path)], ["yq", ".", str(contract_path)]):
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode == 0:
+        contract = json.loads(result.stdout)
+        break
+else:
+    raise SystemExit("Could not convert the certificate contract YAML to JSON")
 ingress = json.loads(ingress_path.read_text())
 tls = ingress["spec"]["tls"]
 hosts = [rule["host"] for rule in ingress["spec"]["rules"]]
